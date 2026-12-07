@@ -20,18 +20,31 @@ loginForm.addEventListener("submit", async function (event) {
                 "&password=" + encodeURIComponent(password)
         });
 
-        const data = await response.json();
+        const responseText = await response.text();
+
+        let data;
+
+        try {
+            data = JSON.parse(responseText);
+        } catch {
+            data = { message: responseText };
+        }
+
+        const message = data.message || "";
 
         console.log("Login status:", response.status);
         console.log("Login response:", data);
 
-        if (response.ok && data.message === "Login Successful") {
+        if (
+            response.ok &&
+            message.trim().toLowerCase() === "login successful"
+        ) {
             localStorage.setItem("userEmail", email);
             window.location.href = "dashboard.html";
             return;
         }
 
-        alert(data.message || "Invalid Email or Password");
+        alert(message || "Login failed. Please try again.");
 
     } catch (error) {
         console.error("Login error:", error);
