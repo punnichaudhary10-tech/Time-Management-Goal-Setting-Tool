@@ -1,5 +1,22 @@
 package server;
 
+import java.io.IOException;
+import java.io.OutputStream;
+import java.net.InetSocketAddress;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.security.SecureRandom;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.Base64;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
 import admin.AdminService;
 import admin.GoalParameter;
 import com.sun.net.httpserver.HttpExchange;
@@ -14,27 +31,169 @@ import user.User;
 import user.UserProfile;
 import user.UserService;
 
-import java.io.IOException;
-import java.io.OutputStream;
-import java.net.InetSocketAddress;
-import java.net.URLDecoder;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-
 public class WebServer {
+
+        /*
+         * ================================
+         * SESSION MANAGEMENT
+         * ================================
+         */
+
+        private static final Map<String, Integer> SESSIONS = new ConcurrentHashMap<>();
+
+        private static final Map<String, String> SESSION_ROLES = new ConcurrentHashMap<>();
+
+        private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+
+        /*
+         * ================================
+         * FRONTEND PATH
+         * ================================
+         */
 
         private static final Path FRONTEND_PATH = Paths.get("frontend")
                         .toAbsolutePath()
                         .normalize();
 
-        public static void main(String[] args) throws IOException {
+        /*
+         * ================================
+         * CREATE SESSION
+         * ================================
+         */
+
+        private static String createSession(int userId, String role) {
+
+                byte[] bytes = new byte[32];
+                SECURE_RANDOM.nextBytes(bytes);
+
+                String token = Base64.getUrlEncoder()
+                                .withoutPadding()
+                                .encodeToString(bytes);
+
+                SESSIONS.put(token, userId);
+                SESSION_ROLES.put(token, role == null ? "USER" : role.toUpperCase());
+
+                return token;
+        }
+
+        private static String getSessionToken(HttpExchange exchange) {
+
+                String authorization = exchange.getRequestHeaders()
+                                .getFirst("Authorization");
+
+                if (authorization != null && authorization.startsWith("Bearer ")) {
+                        String token = authorization.substring("Bearer ".length()).trim();
+                        if (!token.isBlank()) {
+                                return token;
+                        }
+                }
+
+                String cookieHeader = exchange.getRequestHeaders().getFirst("Cookie");
+
+                if (cookieHeader != null) {
+                        for (String cookie : cookieHeader.split(";")) {
+                                String[] parts = cookie.trim().split("=", 2);
+                                if (parts.length == 2 && "TMGT_SESSION".equals(parts[0])) {
+                                        return parts[1].trim();
+                                }
+                        }
+                }
+
+                return null;
+        }
+
+        private static Integer getAuthenticatedUserId(HttpExchange exchange) {
+
+                String token = getSessionToken(exchange);
+                return token == null ? null : SESSIONS.get(token);
+        }
+
+        private static String getAuthenticatedRole(HttpExchange exchange) {
+
+                String token = getSessionToken(exchange);
+                return token == null ? null : SESSION_ROLES.get(token);
+        }
+
+        private static boolean requireAuthentication(HttpExchange exchange)
+                        throws IOException {
+
+                if (getAuthenticatedUserId(exchange) != null) {
+                        return true;
+                }
+
+                sendResponse(exchange, 401, "Authentication required");
+                return false;
+        }
+
+        private static boolean requireAdmin(HttpExchange exchange)
+                        throws IOException {
+
+                if (!requireAuthentication(exchange)) {
+                        return false;
+                }
+
+                if ("ADMIN".equalsIgnoreCase(getAuthenticatedRole(exchange))) {
+                        return true;
+                }
+
+                sendResponse(exchange, 403, "Administrator access required");
+                return false;
+        }
+
+        private static boolean ownsGoal(
+                        HttpExchange exchange,
+                        GoalService goalService,
+                        int goalId) throws IOException {
+
+                Integer userId = getAuthenticatedUserId(exchange);
+
+                if (userId == null) {
+                        sendResponse(exchange, 401, "Authentication required");
+                        return false;
+                }
+
+                Goal goal = goalService.getGoalById(goalId);
+
+                if (goal == null) {
+                        sendResponse(exchange, 404, "Goal not found");
+                        return false;
+                }
+
+                if (goal.getUserId() != userId) {
+                        sendResponse(exchange, 403, "You are not authorized to access this goal");
+                        return false;
+                }
+
+                return true;
+        }
+
+        private static void setSessionCookie(HttpExchange exchange, String token) {
+
+                String forwardedProto = exchange.getRequestHeaders()
+                                .getFirst("X-Forwarded-Proto");
+
+                boolean secure = "https".equalsIgnoreCase(forwardedProto)
+                                || "https".equalsIgnoreCase(exchange.getRequestHeaders()
+                                                .getFirst("Origin") == null
+                                                                ? ""
+                                                                : exchange.getRequestHeaders().getFirst("Origin")
+                                                                                .split(":", 2)[0]);
+
+                String cookie = "TMGT_SESSION=" + token
+                                + "; Path=/; HttpOnly; SameSite=Lax; Max-Age=3600"
+                                + (secure ? "; Secure" : "");
+
+                exchange.getResponseHeaders().add("Set-Cookie", cookie);
+        }
+
+        /*
+         * ================================
+         * MAIN
+         * ================================
+         */
+
+        public static void main(String[] args)
+                        throws IOException {
 
                 int port = getPort();
 
@@ -43,9 +202,13 @@ public class WebServer {
                                 0);
 
                 UserService userService = new UserService();
+
                 GoalService goalService = new GoalService();
+
                 ProgressService progressService = new ProgressService();
+
                 TimeTrackingService timeTrackingService = new TimeTrackingService();
+
                 AdminService adminService = new AdminService();
 
                 /*
@@ -96,15 +259,20 @@ public class WebServer {
                         GoalService goalService,
                         ProgressService progressService,
                         TimeTrackingService timeTrackingService,
-                        AdminService adminService) throws IOException {
+                        AdminService adminService)
+                        throws IOException {
 
                 addCorsHeaders(exchange);
 
                 if ("OPTIONS".equalsIgnoreCase(
                                 exchange.getRequestMethod())) {
 
-                        exchange.sendResponseHeaders(204, -1);
+                        exchange.sendResponseHeaders(
+                                        204,
+                                        -1);
+
                         exchange.close();
+
                         return;
                 }
 
@@ -192,7 +360,8 @@ public class WebServer {
 
                         handleProgress(
                                         exchange,
-                                        progressService);
+                                        progressService,
+                                        goalService);
 
                         return;
                 }
@@ -202,11 +371,13 @@ public class WebServer {
                  */
 
                 if (path.equals("/api/time-tracking")
-                                || path.startsWith("/api/time-tracking/")) {
+                                || path.startsWith(
+                                                "/api/time-tracking/")) {
 
                         handleTimeTracking(
                                         exchange,
-                                        timeTrackingService);
+                                        timeTrackingService,
+                                        goalService);
 
                         return;
                 }
@@ -242,53 +413,42 @@ public class WebServer {
                         HttpExchange exchange,
                         UserService userService) throws IOException {
 
-                if (!"POST".equalsIgnoreCase(
-                                exchange.getRequestMethod())) {
-
-                        sendResponse(
-                                        exchange,
-                                        405,
-                                        "Method Not Allowed");
-
+                if (!"POST".equalsIgnoreCase(exchange.getRequestMethod())) {
+                        sendResponse(exchange, 405, "Method Not Allowed");
                         return;
                 }
 
-                Map<String, String> formData = parseFormData(
-                                readBody(exchange));
-
+                Map<String, String> formData = parseFormData(readBody(exchange));
                 String email = formData.get("email");
-
                 String password = formData.get("password");
 
-                if (isBlank(email)
-                                || isBlank(password)) {
-
-                        sendResponse(
-                                        exchange,
-                                        400,
-                                        "Email and Password are required");
-
+                if (isBlank(email) || isBlank(password)) {
+                        sendResponse(exchange, 400, "Email and Password are required");
                         return;
                 }
 
-                boolean result = userService.loginUser(
-                                email.trim(),
-                                password);
-
-                if (result) {
-
-                        sendResponse(
-                                        exchange,
-                                        200,
-                                        "Login Successful");
-
-                } else {
-
-                        sendResponse(
-                                        exchange,
-                                        401,
-                                        "Invalid Email or Password");
+                if (!userService.loginUser(email.trim(), password)) {
+                        sendResponse(exchange, 401, "Invalid Email or Password");
+                        return;
                 }
+
+                int userId = userService.getUserIdByEmail(email.trim());
+                UserProfile profile = userService.getUserProfileByEmail(email.trim());
+
+                if (userId <= 0 || profile == null) {
+                        sendResponse(exchange, 500, "Unable to create session");
+                        return;
+                }
+
+                String token = createSession(userId, profile.getRole());
+                setSessionCookie(exchange, token);
+
+                String json = "{"
+                                + "\"message\":" + jsonString("Login Successful") + ","
+                                + "\"token\":" + jsonString(token)
+                                + "}";
+
+                sendJson(exchange, 200, json);
         }
 
         /*
@@ -300,7 +460,8 @@ public class WebServer {
 
         private static void handleRegister(
                         HttpExchange exchange,
-                        UserService userService) throws IOException {
+                        UserService userService)
+                        throws IOException {
 
                 if (!"POST".equalsIgnoreCase(
                                 exchange.getRequestMethod())) {
@@ -391,7 +552,8 @@ public class WebServer {
 
         private static void handleGetUserProfile(
                         HttpExchange exchange,
-                        UserService userService) throws IOException {
+                        UserService userService)
+                        throws IOException {
 
                 if (!"GET".equalsIgnoreCase(
                                 exchange.getRequestMethod())) {
@@ -403,6 +565,26 @@ public class WebServer {
 
                         return;
                 }
+
+                /*
+                 * Verify session.
+                 */
+
+                Integer authenticatedUserId = getAuthenticatedUserId(exchange);
+
+                if (authenticatedUserId == null) {
+
+                        sendResponse(
+                                        exchange,
+                                        401,
+                                        "Authentication required");
+
+                        return;
+                }
+
+                /*
+                 * Get requested email.
+                 */
 
                 String email = getQueryParameter(
                                 exchange.getRequestURI()
@@ -420,8 +602,40 @@ public class WebServer {
                         return;
                 }
 
+                /*
+                 * Convert requested email to user ID.
+                 */
+
+                int requestedUserId = userService.getUserIdByEmail(
+                                email.trim());
+
+                if (requestedUserId <= 0) {
+
+                        sendResponse(
+                                        exchange,
+                                        404,
+                                        "User not found");
+
+                        return;
+                }
+
+                /*
+                 * Make sure the requested profile
+                 * belongs to the logged-in user.
+                 */
+
+                if (requestedUserId != authenticatedUserId) {
+
+                        sendResponse(
+                                        exchange,
+                                        403,
+                                        "You are not authorized to access this profile");
+
+                        return;
+                }
+
                 UserProfile profile = userService.getUserProfileByEmail(
-                                email);
+                                email.trim());
 
                 if (profile == null) {
 
@@ -437,22 +651,17 @@ public class WebServer {
                                 + "\"userId\":"
                                 + profile.getUserId()
                                 + ","
-
                                 + "\"name\":"
                                 + jsonString(profile.getName())
                                 + ","
-
                                 + "\"email\":"
                                 + jsonString(profile.getEmail())
                                 + ","
-
                                 + "\"role\":"
                                 + jsonString(profile.getRole())
                                 + ","
-
                                 + "\"createdAt\":"
                                 + jsonString(profile.getCreatedAt())
-
                                 + "}";
 
                 sendJson(
@@ -470,7 +679,8 @@ public class WebServer {
 
         private static void handleGetUserId(
                         HttpExchange exchange,
-                        UserService userService) throws IOException {
+                        UserService userService)
+                        throws IOException {
 
                 if (!"GET".equalsIgnoreCase(
                                 exchange.getRequestMethod())) {
@@ -479,6 +689,21 @@ public class WebServer {
                                         exchange,
                                         405,
                                         "Method Not Allowed");
+
+                        return;
+                }
+
+                /*
+                 * Check authentication.
+                 */
+                Integer authenticatedUserId = getAuthenticatedUserId(exchange);
+
+                if (authenticatedUserId == null) {
+
+                        sendResponse(
+                                        exchange,
+                                        401,
+                                        "Authentication required");
 
                         return;
                 }
@@ -512,6 +737,19 @@ public class WebServer {
                         return;
                 }
 
+                /*
+                 * User can only access their own ID.
+                 */
+                if (userId != authenticatedUserId) {
+
+                        sendResponse(
+                                        exchange,
+                                        403,
+                                        "You are not authorized to access this user");
+
+                        return;
+                }
+
                 sendResponse(
                                 exchange,
                                 200,
@@ -530,155 +768,95 @@ public class WebServer {
                         UserService userService) throws IOException {
 
                 String method = exchange.getRequestMethod();
-
-                String path = exchange.getRequestURI()
-                                .getPath();
-
-                /*
-                 * POST /api/goals
-                 */
+                String path = exchange.getRequestURI().getPath();
 
                 if (path.equals("/api/goals")) {
-
-                        if ("POST".equalsIgnoreCase(method)) {
-
-                                createGoal(
-                                                exchange,
-                                                goalService,
-                                                userService);
-
+                        if (!"POST".equalsIgnoreCase(method)) {
+                                sendResponse(exchange, 405, "Method Not Allowed");
                                 return;
                         }
 
-                        sendResponse(
-                                        exchange,
-                                        405,
-                                        "Method Not Allowed");
-
+                        createGoal(exchange, goalService, userService);
                         return;
                 }
 
-                String remainder = path.substring(
-                                "/api/goals/".length());
+                if (!path.startsWith("/api/goals/")) {
+                        sendResponse(exchange, 404, "Goal route not found");
+                        return;
+                }
 
-                /*
-                 * GET /api/goals/user/{userId}
-                 */
+                String remainder = path.substring("/api/goals/".length());
 
                 if (remainder.startsWith("user/")) {
-
                         if (!"GET".equalsIgnoreCase(method)) {
-
-                                sendResponse(
-                                                exchange,
-                                                405,
-                                                "Method Not Allowed");
-
+                                sendResponse(exchange, 405, "Method Not Allowed");
                                 return;
                         }
 
-                        Integer userId = parseInt(
-                                        remainder.substring(
-                                                        "user/".length()));
+                        if (!requireAuthentication(exchange))
+                                return;
 
-                        if (userId == null) {
+                        Integer requestedUserId = parseInt(
+                                        remainder.substring("user/".length()));
 
-                                sendResponse(
-                                                exchange,
-                                                400,
-                                                "Invalid userId");
-
+                        if (requestedUserId == null || requestedUserId <= 0) {
+                                sendResponse(exchange, 400, "Invalid userId");
                                 return;
                         }
 
-                        List<Goal> goals = goalService.getGoalsByUser(
-                                        userId);
+                        Integer authenticatedUserId = getAuthenticatedUserId(exchange);
 
-                        sendJson(
-                                        exchange,
-                                        200,
-                                        goalsToJson(goals));
+                        if (!requestedUserId.equals(authenticatedUserId)) {
+                                sendResponse(exchange, 403,
+                                                "You are not authorized to access these goals");
+                                return;
+                        }
 
+                        List<Goal> goals = goalService.getGoalsByUser(authenticatedUserId);
+                        sendJson(exchange, 200, goalsToJson(goals));
                         return;
                 }
 
                 Integer goalId = parseInt(remainder);
 
-                if (goalId == null) {
-
-                        sendResponse(
-                                        exchange,
-                                        400,
-                                        "Invalid goalId");
-
+                if (goalId == null || goalId <= 0) {
+                        sendResponse(exchange, 400, "Invalid goalId");
                         return;
                 }
-
-                /*
-                 * GET /api/goals/{goalId}
-                 */
 
                 if ("GET".equalsIgnoreCase(method)) {
+                        if (!ownsGoal(exchange, goalService, goalId))
+                                return;
 
-                        Goal goal = goalService.getGoalById(
-                                        goalId);
-
-                        if (goal == null) {
-
-                                sendResponse(
-                                                exchange,
-                                                404,
-                                                "Goal not found");
-
-                        } else {
-
-                                sendJson(
-                                                exchange,
-                                                200,
-                                                goalToJson(goal));
-                        }
-
+                        Goal goal = goalService.getGoalById(goalId);
+                        sendJson(exchange, 200, goalToJson(goal));
                         return;
                 }
-
-                /*
-                 * PUT /api/goals/{goalId}
-                 */
 
                 if ("PUT".equalsIgnoreCase(method)) {
+                        if (!ownsGoal(exchange, goalService, goalId))
+                                return;
 
-                        updateGoal(
-                                        exchange,
-                                        goalService,
-                                        goalId);
-
+                        updateGoal(exchange, goalService, goalId);
                         return;
                 }
-
-                /*
-                 * DELETE /api/goals/{goalId}
-                 */
 
                 if ("DELETE".equalsIgnoreCase(method)) {
+                        if (!ownsGoal(exchange, goalService, goalId))
+                                return;
 
                         goalService.deleteGoal(goalId);
-
-                        sendResponse(
-                                        exchange,
-                                        200,
-                                        "Goal delete request completed");
-
+                        sendResponse(exchange, 200, "Goal delete request completed");
                         return;
                 }
 
-                sendResponse(
-                                exchange,
-                                405,
-                                "Method Not Allowed");
+                sendResponse(exchange, 405, "Method Not Allowed");
         }
 
         /*
+         * ================================
          * CREATE GOAL
+         * ================================
          */
 
         private static void createGoal(
@@ -686,46 +864,25 @@ public class WebServer {
                         GoalService goalService,
                         UserService userService) throws IOException {
 
-                Map<String, String> data = parseFormData(
-                                readBody(exchange));
+                if (!requireAuthentication(exchange))
+                        return;
 
-                String email = data.get("email");
+                Map<String, String> data = parseFormData(readBody(exchange));
 
                 String goalName = data.get("goalName");
-
                 String description = data.get("description");
-
-                Double target = parseDouble(
-                                data.get("target"));
-
-                LocalDate deadline = parseDate(
-                                data.get("deadline"));
-
+                Double target = parseDouble(data.get("target"));
+                LocalDate deadline = parseDate(data.get("deadline"));
                 String status = data.get("status");
 
-                if (isBlank(email)
-                                || isBlank(goalName)
-                                || target == null
-                                || deadline == null) {
-
-                        sendResponse(
-                                        exchange,
-                                        400,
-                                        "Required fields: email, goalName, target, deadline");
-
+                if (isBlank(goalName) || target == null || deadline == null) {
+                        sendResponse(exchange, 400,
+                                        "Required fields: goalName, target, deadline");
                         return;
                 }
 
-                int userId = userService.getUserIdByEmail(
-                                email.trim());
-
-                if (userId <= 0) {
-
-                        sendResponse(
-                                        exchange,
-                                        401,
-                                        "User not found. Please log in again.");
-
+                if (target <= 0) {
+                        sendResponse(exchange, 400, "Target must be greater than zero");
                         return;
                 }
 
@@ -733,27 +890,26 @@ public class WebServer {
                         status = "NOT_STARTED";
                 }
 
+                int authenticatedUserId = getAuthenticatedUserId(exchange);
+
                 Goal goal = new Goal(
                                 0,
-                                userId,
+                                authenticatedUserId,
                                 goalName.trim(),
-                                description == null
-                                                ? ""
-                                                : description.trim(),
+                                description == null ? "" : description.trim(),
                                 target,
                                 deadline,
                                 status.trim());
 
                 goalService.createGoal(goal);
 
-                sendResponse(
-                                exchange,
-                                201,
-                                "Goal creation request completed");
+                sendResponse(exchange, 201, "Goal creation request completed");
         }
 
         /*
+         * ================================
          * UPDATE GOAL
+         * ================================
          */
 
         private static void updateGoal(
@@ -761,44 +917,25 @@ public class WebServer {
                         GoalService goalService,
                         int goalId) throws IOException {
 
-                Goal existing = goalService.getGoalById(
-                                goalId);
+                Goal existing = goalService.getGoalById(goalId);
 
                 if (existing == null) {
-
-                        sendResponse(
-                                        exchange,
-                                        404,
-                                        "Goal not found");
-
+                        sendResponse(exchange, 404, "Goal not found");
                         return;
                 }
 
-                Map<String, String> data = parseFormData(
-                                readBody(exchange));
+                Map<String, String> data = parseFormData(readBody(exchange));
 
                 String goalName = data.get("goalName");
-
                 String description = data.get("description");
-
-                Double target = parseDouble(
-                                data.get("target"));
-
-                LocalDate deadline = parseDate(
-                                data.get("deadline"));
-
+                Double target = parseDouble(data.get("target"));
+                LocalDate deadline = parseDate(data.get("deadline"));
                 String status = data.get("status");
 
-                if (isBlank(goalName)
-                                || target == null
-                                || deadline == null
-                                || isBlank(status)) {
-
-                        sendResponse(
-                                        exchange,
-                                        400,
+                if (isBlank(goalName) || target == null || target <= 0
+                                || deadline == null || isBlank(status)) {
+                        sendResponse(exchange, 400,
                                         "Required fields: goalName, target, deadline, status");
-
                         return;
                 }
 
@@ -806,19 +943,13 @@ public class WebServer {
                                 goalId,
                                 existing.getUserId(),
                                 goalName.trim(),
-                                description == null
-                                                ? ""
-                                                : description.trim(),
+                                description == null ? "" : description.trim(),
                                 target,
                                 deadline,
                                 status.trim());
 
                 goalService.updateGoal(updated);
-
-                sendResponse(
-                                exchange,
-                                200,
-                                "Goal update request completed");
+                sendResponse(exchange, 200, "Goal update request completed");
         }
 
         /*
@@ -829,128 +960,73 @@ public class WebServer {
 
         private static void handleProgress(
                         HttpExchange exchange,
-                        ProgressService progressService) throws IOException {
+                        ProgressService progressService,
+                        GoalService goalService) throws IOException {
 
                 String method = exchange.getRequestMethod();
+                String path = exchange.getRequestURI().getPath();
 
-                String path = exchange.getRequestURI()
-                                .getPath();
-
-                /*
-                 * POST /api/progress
-                 */
+                if (!requireAuthentication(exchange))
+                        return;
 
                 if (path.equals("/api/progress")) {
-
                         if (!"POST".equalsIgnoreCase(method)) {
-
-                                sendResponse(
-                                                exchange,
-                                                405,
-                                                "Method Not Allowed");
-
+                                sendResponse(exchange, 405, "Method Not Allowed");
                                 return;
                         }
 
-                        Map<String, String> data = parseFormData(
-                                        readBody(exchange));
+                        Map<String, String> data = parseFormData(readBody(exchange));
+                        Integer goalId = parseInt(data.get("goalId"));
+                        Double percentage = parseDouble(data.get("percentage"));
 
-                        Integer goalId = parseInt(
-                                        data.get("goalId"));
-
-                        Double percentage = parseDouble(
-                                        data.get("percentage"));
-
-                        if (goalId == null
-                                        || percentage == null) {
-
-                                sendResponse(
-                                                exchange,
-                                                400,
+                        if (goalId == null || percentage == null) {
+                                sendResponse(exchange, 400,
                                                 "Required fields: goalId, percentage");
-
                                 return;
                         }
 
-                        if (percentage < 0
-                                        || percentage > 100) {
-
-                                sendResponse(
-                                                exchange,
-                                                400,
+                        if (percentage < 0 || percentage > 100) {
+                                sendResponse(exchange, 400,
                                                 "Progress must be between 0 and 100");
-
                                 return;
                         }
 
-                        progressService.updateProgress(
-                                        goalId,
-                                        percentage);
+                        if (!ownsGoal(exchange, goalService, goalId))
+                                return;
 
-                        sendResponse(
-                                        exchange,
-                                        200,
+                        progressService.updateProgress(goalId, percentage);
+                        sendResponse(exchange, 200,
                                         "Progress update request completed");
-
                         return;
                 }
 
-                /*
-                 * GET /api/progress/{goalId}
-                 */
-
-                if (!path.startsWith(
-                                "/api/progress/")) {
-
-                        sendResponse(
-                                        exchange,
-                                        404,
-                                        "Progress route not found");
-
+                if (!path.startsWith("/api/progress/")) {
+                        sendResponse(exchange, 404, "Progress route not found");
                         return;
                 }
 
                 if (!"GET".equalsIgnoreCase(method)) {
-
-                        sendResponse(
-                                        exchange,
-                                        405,
-                                        "Method Not Allowed");
-
+                        sendResponse(exchange, 405, "Method Not Allowed");
                         return;
                 }
 
                 Integer goalId = parseInt(
-                                path.substring(
-                                                "/api/progress/"
-                                                                .length()));
+                                path.substring("/api/progress/".length()));
 
-                if (goalId == null) {
-
-                        sendResponse(
-                                        exchange,
-                                        400,
-                                        "Invalid goalId");
-
+                if (goalId == null || goalId <= 0) {
+                        sendResponse(exchange, 400, "Invalid goalId");
                         return;
                 }
 
-                Progress progress = progressService.getProgressByGoal(
-                                goalId);
+                if (!ownsGoal(exchange, goalService, goalId))
+                        return;
+
+                Progress progress = progressService.getProgressByGoal(goalId);
 
                 if (progress == null) {
-
-                        sendResponse(
-                                        exchange,
-                                        404,
-                                        "Progress not found");
-
+                        sendResponse(exchange, 404, "Progress not found");
                 } else {
-
-                        sendJson(
-                                        exchange,
-                                        200,
-                                        progressToJson(progress));
+                        sendJson(exchange, 200, progressToJson(progress));
                 }
         }
 
@@ -962,253 +1038,158 @@ public class WebServer {
 
         private static void handleTimeTracking(
                         HttpExchange exchange,
-                        TimeTrackingService timeTrackingService) throws IOException {
+                        TimeTrackingService timeTrackingService,
+                        GoalService goalService) throws IOException {
 
                 String method = exchange.getRequestMethod();
+                String path = exchange.getRequestURI().getPath();
 
-                String path = exchange.getRequestURI()
-                                .getPath();
+                if (!requireAuthentication(exchange))
+                        return;
 
-                /*
-                 * POST /api/time-tracking
-                 */
+                int authenticatedUserId = getAuthenticatedUserId(exchange);
 
-                if (path.equals(
-                                "/api/time-tracking")) {
-
+                if (path.equals("/api/time-tracking")) {
                         if (!"POST".equalsIgnoreCase(method)) {
-
-                                sendResponse(
-                                                exchange,
-                                                405,
-                                                "Method Not Allowed");
-
+                                sendResponse(exchange, 405, "Method Not Allowed");
                                 return;
                         }
 
-                        Map<String, String> data = parseFormData(
-                                        readBody(exchange));
+                        Map<String, String> data = parseFormData(readBody(exchange));
+                        Integer goalId = parseInt(data.get("goalId"));
+                        LocalDateTime startTime = parseDateTime(data.get("startTime"));
+                        LocalDateTime endTime = parseDateTime(data.get("endTime"));
 
-                        Integer userId = parseInt(
-                                        data.get("userId"));
-
-                        Integer goalId = parseInt(
-                                        data.get("goalId"));
-
-                        LocalDateTime startTime = parseDateTime(
-                                        data.get("startTime"));
-
-                        LocalDateTime endTime = parseDateTime(
-                                        data.get("endTime"));
-
-                        if (userId == null
-                                        || goalId == null
-                                        || startTime == null
-                                        || endTime == null) {
-
-                                sendResponse(
-                                                exchange,
-                                                400,
-                                                "Required fields: userId, goalId, startTime, endTime");
-
+                        if (goalId == null || startTime == null || endTime == null) {
+                                sendResponse(exchange, 400,
+                                                "Required fields: goalId, startTime, endTime");
                                 return;
                         }
 
                         if (endTime.isBefore(startTime)) {
-
-                                sendResponse(
-                                                exchange,
-                                                400,
+                                sendResponse(exchange, 400,
                                                 "End time cannot be before start time");
-
                                 return;
                         }
 
+                        if (!ownsGoal(exchange, goalService, goalId))
+                                return;
+
                         TimeEntry entry = new TimeEntry(
                                         0,
-                                        userId,
+                                        authenticatedUserId,
                                         goalId,
                                         startTime,
                                         endTime,
                                         0);
 
-                        timeTrackingService.addTimeEntry(
-                                        entry);
-
-                        sendResponse(
-                                        exchange,
-                                        201,
+                        timeTrackingService.addTimeEntry(entry);
+                        sendResponse(exchange, 201,
                                         "Time entry request completed");
-
                         return;
                 }
 
                 String prefix = "/api/time-tracking/";
-
                 String remainder = path.startsWith(prefix)
                                 ? path.substring(prefix.length())
                                 : "";
 
-                /*
-                 * GET /api/time-tracking/goal/{goalId}/total
-                 */
-
-                if (remainder.startsWith("goal/")
-                                && remainder.endsWith("/total")) {
-
+                if (remainder.startsWith("goal/") && remainder.endsWith("/total")) {
                         if (!"GET".equalsIgnoreCase(method)) {
-
-                                sendResponse(
-                                                exchange,
-                                                405,
-                                                "Method Not Allowed");
-
+                                sendResponse(exchange, 405, "Method Not Allowed");
                                 return;
                         }
 
                         String goalPart = remainder.substring(
                                         "goal/".length(),
-                                        remainder.length()
-                                                        - "/total".length());
+                                        remainder.length() - "/total".length());
 
                         Integer goalId = parseInt(goalPart);
 
-                        if (goalId == null) {
-
-                                sendResponse(
-                                                exchange,
-                                                400,
-                                                "Invalid goalId");
-
+                        if (goalId == null || goalId <= 0) {
+                                sendResponse(exchange, 400, "Invalid goalId");
                                 return;
                         }
 
-                        int totalMinutes = timeTrackingService
-                                        .getTotalMinutesForGoal(
-                                                        goalId);
+                        if (!ownsGoal(exchange, goalService, goalId))
+                                return;
 
-                        sendJson(
-                                        exchange,
-                                        200,
-                                        "{"
-                                                        + "\"goalId\":"
-                                                        + goalId
-                                                        + ","
-                                                        + "\"totalMinutes\":"
-                                                        + totalMinutes
-                                                        + "}");
-
+                        int totalMinutes = timeTrackingService.getTotalMinutesForGoal(goalId);
+                        sendJson(exchange, 200,
+                                        "{\"goalId\":" + goalId
+                                                        + ",\"totalMinutes\":" + totalMinutes + "}");
                         return;
                 }
 
-                /*
-                 * GET /api/time-tracking/goal/{goalId}
-                 */
-
                 if (remainder.startsWith("goal/")) {
-
                         if (!"GET".equalsIgnoreCase(method)) {
-
-                                sendResponse(
-                                                exchange,
-                                                405,
-                                                "Method Not Allowed");
-
+                                sendResponse(exchange, 405, "Method Not Allowed");
                                 return;
                         }
 
                         Integer goalId = parseInt(
-                                        remainder.substring(
-                                                        "goal/".length()));
+                                        remainder.substring("goal/".length()));
 
-                        if (goalId == null) {
-
-                                sendResponse(
-                                                exchange,
-                                                400,
-                                                "Invalid goalId");
-
+                        if (goalId == null || goalId <= 0) {
+                                sendResponse(exchange, 400, "Invalid goalId");
                                 return;
                         }
 
-                        List<TimeEntry> entries = timeTrackingService
-                                        .getEntriesByGoal(
-                                                        goalId);
+                        if (!ownsGoal(exchange, goalService, goalId))
+                                return;
 
-                        sendJson(
-                                        exchange,
-                                        200,
-                                        timeEntriesToJson(entries));
-
+                        List<TimeEntry> entries = timeTrackingService.getEntriesByGoal(goalId);
+                        sendJson(exchange, 200, timeEntriesToJson(entries));
                         return;
                 }
-
-                /*
-                 * GET /api/time-tracking/user/{userId}
-                 */
 
                 if (remainder.startsWith("user/")) {
-
                         if (!"GET".equalsIgnoreCase(method)) {
-
-                                sendResponse(
-                                                exchange,
-                                                405,
-                                                "Method Not Allowed");
-
+                                sendResponse(exchange, 405, "Method Not Allowed");
                                 return;
                         }
 
-                        Integer userId = parseInt(
-                                        remainder.substring(
-                                                        "user/".length()));
+                        Integer requestedUserId = parseInt(
+                                        remainder.substring("user/".length()));
 
-                        if (userId == null) {
+                        if (requestedUserId == null || requestedUserId <= 0) {
+                                sendResponse(exchange, 400, "Invalid userId");
+                                return;
+                        }
 
-                                sendResponse(
-                                                exchange,
-                                                400,
-                                                "Invalid userId");
-
+                        if (!requestedUserId.equals(authenticatedUserId)) {
+                                sendResponse(exchange, 403,
+                                                "You are not authorized to access these time entries");
                                 return;
                         }
 
                         List<TimeEntry> entries = timeTrackingService
-                                        .getEntriesByUser(
-                                                        userId);
-
-                        sendJson(
-                                        exchange,
-                                        200,
-                                        timeEntriesToJson(entries));
-
+                                        .getEntriesByUser(authenticatedUserId);
+                        sendJson(exchange, 200, timeEntriesToJson(entries));
                         return;
                 }
-
-                /*
-                 * DELETE /api/time-tracking/{entryId}
-                 */
 
                 Integer entryId = parseInt(remainder);
 
-                if (entryId != null
-                                && "DELETE".equalsIgnoreCase(method)) {
+                if (entryId != null && "DELETE".equalsIgnoreCase(method)) {
+                        List<TimeEntry> ownEntries = timeTrackingService
+                                        .getEntriesByUser(authenticatedUserId);
 
-                        timeTrackingService.deleteTimeEntry(
-                                        entryId);
+                        boolean ownsEntry = ownEntries.stream()
+                                        .anyMatch(entry -> entry.getEntryId() == entryId);
 
-                        sendResponse(
-                                        exchange,
-                                        200,
+                        if (!ownsEntry) {
+                                sendResponse(exchange, 404, "Time entry not found");
+                                return;
+                        }
+
+                        timeTrackingService.deleteTimeEntry(entryId);
+                        sendResponse(exchange, 200,
                                         "Time entry delete request completed");
-
                         return;
                 }
 
-                sendResponse(
-                                exchange,
-                                404,
-                                "Time tracking route not found");
+                sendResponse(exchange, 404, "Time tracking route not found");
         }
 
         /*
@@ -1219,7 +1200,11 @@ public class WebServer {
 
         private static void handleAdmin(
                         HttpExchange exchange,
-                        AdminService adminService) throws IOException {
+                        AdminService adminService)
+                        throws IOException {
+
+                if (!requireAdmin(exchange))
+                        return;
 
                 String method = exchange.getRequestMethod();
 
@@ -1229,7 +1214,8 @@ public class WebServer {
                 String prefix = "/api/admin";
 
                 String remainder = path.length() > prefix.length()
-                                ? path.substring(prefix.length())
+                                ? path.substring(
+                                                prefix.length())
                                 : "";
 
                 /*
@@ -1473,10 +1459,13 @@ public class WebServer {
 
                         if ("GET".equalsIgnoreCase(method)) {
 
-                                sendResponse(
+                                List<Map<String, Object>> logs = adminService
+                                                .getAllUsageLogs();
+
+                                sendJson(
                                                 exchange,
-                                                501,
-                                                "Usage-log listing is currently console-based in AdminService");
+                                                200,
+                                                mapsToJson(logs));
 
                                 return;
                         }
@@ -1498,10 +1487,13 @@ public class WebServer {
 
                         if ("GET".equalsIgnoreCase(method)) {
 
-                                sendResponse(
+                                List<Map<String, Object>> users = adminService
+                                                .getAllUsers();
+
+                                sendJson(
                                                 exchange,
-                                                501,
-                                                "User listing is currently console-based in AdminService");
+                                                200,
+                                                mapsToJson(users));
 
                                 return;
                         }
@@ -1527,7 +1519,8 @@ public class WebServer {
          */
 
         private static void serveFrontend(
-                        HttpExchange exchange) throws IOException {
+                        HttpExchange exchange)
+                        throws IOException {
 
                 if (!"GET".equalsIgnoreCase(
                                 exchange.getRequestMethod())) {
@@ -1595,7 +1588,8 @@ public class WebServer {
 
         private static void serveFile(
                         HttpExchange exchange,
-                        Path file) throws IOException {
+                        Path file)
+                        throws IOException {
 
                 if (!file.startsWith(
                                 FRONTEND_PATH)) {
@@ -1669,7 +1663,8 @@ public class WebServer {
          */
 
         private static String readBody(
-                        HttpExchange exchange) throws IOException {
+                        HttpExchange exchange)
+                        throws IOException {
 
                 return new String(
                                 exchange.getRequestBody()
@@ -1714,7 +1709,9 @@ public class WebServer {
         }
 
         /*
+         * ================================
          * GET QUERY PARAMETER
+         * ================================
          */
 
         private static String getQueryParameter(
@@ -1851,7 +1848,7 @@ public class WebServer {
 
                 exchange.getResponseHeaders().set(
                                 "Access-Control-Allow-Headers",
-                                "Content-Type");
+                                "Content-Type, Authorization");
         }
 
         /*
@@ -1863,7 +1860,8 @@ public class WebServer {
         private static void sendResponse(
                         HttpExchange exchange,
                         int statusCode,
-                        String response) throws IOException {
+                        String response)
+                        throws IOException {
 
                 byte[] bytes = response.getBytes(
                                 StandardCharsets.UTF_8);
@@ -1885,7 +1883,8 @@ public class WebServer {
         private static void sendJson(
                         HttpExchange exchange,
                         int statusCode,
-                        String json) throws IOException {
+                        String json)
+                        throws IOException {
 
                 byte[] bytes = json.getBytes(
                                 StandardCharsets.UTF_8);
@@ -1917,35 +1916,28 @@ public class WebServer {
                                 + "\"goalId\":"
                                 + goal.getGoalId()
                                 + ","
-
                                 + "\"userId\":"
                                 + goal.getUserId()
                                 + ","
-
                                 + "\"goalName\":"
                                 + jsonString(
                                                 goal.getGoalName())
                                 + ","
-
                                 + "\"description\":"
                                 + jsonString(
                                                 goal.getDescription())
                                 + ","
-
                                 + "\"target\":"
                                 + goal.getTarget()
                                 + ","
-
                                 + "\"deadline\":"
                                 + jsonString(
                                                 goal.getDeadline()
                                                                 .toString())
                                 + ","
-
                                 + "\"status\":"
                                 + jsonString(
                                                 goal.getStatus())
-
                                 + "}";
         }
 
@@ -1977,25 +1969,20 @@ public class WebServer {
                                 + "\"progressId\":"
                                 + progress.getProgressId()
                                 + ","
-
                                 + "\"goalId\":"
                                 + progress.getGoalId()
                                 + ","
-
                                 + "\"progressPercentage\":"
                                 + progress.getProgressPercentage()
                                 + ","
-
                                 + "\"completionStatus\":"
                                 + jsonString(
                                                 progress.getCompletionStatus())
                                 + ","
-
                                 + "\"updatedAt\":"
                                 + jsonString(
                                                 progress.getUpdatedAt()
                                                                 .toString())
-
                                 + "}";
         }
 
@@ -2006,30 +1993,24 @@ public class WebServer {
                                 + "\"entryId\":"
                                 + entry.getEntryId()
                                 + ","
-
                                 + "\"userId\":"
                                 + entry.getUserId()
                                 + ","
-
                                 + "\"goalId\":"
                                 + entry.getGoalId()
                                 + ","
-
                                 + "\"startTime\":"
                                 + jsonString(
                                                 entry.getStartTime()
                                                                 .toString())
                                 + ","
-
                                 + "\"endTime\":"
                                 + jsonString(
                                                 entry.getEndTime()
                                                                 .toString())
                                 + ","
-
                                 + "\"durationMinutes\":"
                                 + entry.getDurationMinutes()
-
                                 + "}";
         }
 
@@ -2066,31 +2047,25 @@ public class WebServer {
                                 + "\"parameterId\":"
                                 + parameter.getParameterId()
                                 + ","
-
                                 + "\"goalType\":"
                                 + jsonString(
                                                 parameter.getGoalType())
                                 + ","
-
                                 + "\"trackingMetric\":"
                                 + jsonString(
                                                 parameter.getTrackingMetric())
                                 + ","
-
                                 + "\"targetUnit\":"
                                 + jsonString(
                                                 parameter.getTargetUnit())
                                 + ","
-
                                 + "\"createdBy\":"
                                 + createdBy
                                 + ","
-
                                 + "\"createdAt\":"
                                 + jsonString(
                                                 parameter.getCreatedAt()
                                                                 .toString())
-
                                 + "}";
         }
 
@@ -2115,8 +2090,49 @@ public class WebServer {
                                 .toString();
         }
 
+        // Serialize lists of map records returned by AdminService.
+        private static String mapsToJson(List<Map<String, Object>> records) {
+
+                StringBuilder json = new StringBuilder("[");
+
+                for (int i = 0; i < records.size(); i++) {
+
+                        if (i > 0) {
+                                json.append(',');
+                        }
+
+                        json.append('{');
+                        Map<String, Object> record = records.get(i);
+                        int fieldIndex = 0;
+
+                        for (Map.Entry<String, Object> field : record.entrySet()) {
+
+                                if (fieldIndex++ > 0) {
+                                        json.append(',');
+                                }
+
+                                json.append(jsonString(field.getKey())).append(':');
+                                Object value = field.getValue();
+
+                                if (value == null) {
+                                        json.append("null");
+                                } else if (value instanceof Number || value instanceof Boolean) {
+                                        json.append(value);
+                                } else {
+                                        json.append(jsonString(String.valueOf(value)));
+                                }
+                        }
+
+                        json.append('}');
+                }
+
+                return json.append(']').toString();
+        }
+
         /*
+         * ================================
          * JSON STRING ESCAPING
+         * ================================
          */
 
         private static String escapeJson(

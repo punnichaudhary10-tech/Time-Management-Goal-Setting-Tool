@@ -21,9 +21,8 @@
 
             <nav>
                 <ul>
-
                     <li>
-                        <a href="dashboard.html">Dashboard</a>
+                        <a href="dashboard.html" class="active">Dashboard</a>
                     </li>
 
                     <li>
@@ -45,19 +44,16 @@
                     <li>
                         <a href="#" id="logoutBtn">Logout</a>
                     </li>
-
                 </ul>
             </nav>
 
         </aside>
-
 
         <!-- MAIN CONTENT -->
         <main class="main-content">
 
             <!-- HEADER -->
             <header class="dashboard-header">
-
                 <div>
                     <h1>Dashboard</h1>
                     <p id="welcomeMessage">Welcome back!</p>
@@ -66,26 +62,19 @@
                 <div>
                     <p id="todayDate"></p>
                 </div>
-
             </header>
-
 
             <!-- WELCOME -->
             <section class="welcome-section">
-
                 <h2>Stay focused and achieve your goals.</h2>
-
                 <p>
                     Manage your goals, track your time, and monitor
                     your progress from one place.
                 </p>
-
             </section>
-
 
             <!-- SUMMARY -->
             <section class="summary-section">
-
                 <h2>Overview</h2>
 
                 <div class="summary-cards">
@@ -115,17 +104,13 @@
                     </div>
 
                 </div>
-
             </section>
-
 
             <!-- QUICK ACTIONS -->
             <section class="quick-actions">
-
                 <h2>Quick Actions</h2>
 
                 <div class="quick-action-buttons">
-
                     <button type="button" id="addGoalBtn">
                         + Add Goal
                     </button>
@@ -137,11 +122,8 @@
                     <button type="button" id="viewProgressBtn">
                         View Progress
                     </button>
-
                 </div>
-
             </section>
-
 
             <!-- ADD GOAL FORM -->
             <section id="goalFormSection" class="form-section" hidden>
@@ -179,9 +161,7 @@
                     </button>
 
                 </form>
-
             </section>
-
 
             <!-- LOG TIME FORM -->
             <section id="timeFormSection" class="form-section" hidden>
@@ -192,22 +172,18 @@
 
                     <div>
                         <label for="timeGoal">Goal</label>
-
                         <select id="timeGoal" required>
                             <option value="">Select Goal</option>
                         </select>
-
                     </div>
 
                     <div>
                         <label for="startTime">Start Time</label>
-
                         <input type="datetime-local" id="startTime" required>
                     </div>
 
                     <div>
                         <label for="endTime">End Time</label>
-
                         <input type="datetime-local" id="endTime" required>
                     </div>
 
@@ -220,27 +196,21 @@
                     </button>
 
                 </form>
-
             </section>
-
 
             <!-- MY GOALS -->
             <section class="goals-section">
 
                 <div class="section-header">
-
                     <h2>My Goals</h2>
 
                     <button type="button" id="addGoalBtn2">
                         + Add Goal
                     </button>
-
                 </div>
 
                 <table>
-
                     <thead>
-
                         <tr>
                             <th>Goal</th>
                             <th>Target</th>
@@ -248,35 +218,26 @@
                             <th>Progress</th>
                             <th>Status</th>
                         </tr>
-
                     </thead>
 
-                    <tbody id="goalsTableBody">
-
-                    </tbody>
-
+                    <tbody id="goalsTableBody"></tbody>
                 </table>
 
             </section>
-
 
             <!-- TIME TRACKING -->
             <section class="time-section">
 
                 <div class="section-header">
-
                     <h2>Recent Time Logs</h2>
 
                     <button type="button" id="logTimeBtn2">
                         + Log Time
                     </button>
-
                 </div>
 
                 <table>
-
                     <thead>
-
                         <tr>
                             <th>Goal</th>
                             <th>Date</th>
@@ -284,61 +245,44 @@
                             <th>End Time</th>
                             <th>Duration</th>
                         </tr>
-
                     </thead>
 
-                    <tbody id="timeTableBody">
-
-                    </tbody>
-
+                    <tbody id="timeTableBody"></tbody>
                 </table>
 
             </section>
-
 
             <!-- PROGRESS -->
             <section class="progress-section">
 
                 <div class="section-header">
-
                     <h2>Goal Progress</h2>
 
                     <button type="button" id="updateProgressBtn">
                         Update Progress
                     </button>
-
                 </div>
 
                 <div id="progressContainer"></div>
 
             </section>
 
-
             <!-- UPCOMING DEADLINES -->
             <section class="deadlines-section">
-
                 <h2>Upcoming Deadlines</h2>
 
-                <div id="deadlinesContainer">
-                </div>
-
+                <div id="deadlinesContainer"></div>
             </section>
-
 
             <!-- RECENT ACTIVITY -->
             <section class="activity-section">
-
                 <h2>Recent Activity</h2>
 
-                <ul id="activityList">
-                </ul>
-
+                <ul id="activityList"></ul>
             </section>
 
         </main>
-
     </div>
-
 
     <script src="../js/dashboard.js"></script>
 

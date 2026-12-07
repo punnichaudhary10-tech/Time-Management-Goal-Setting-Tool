@@ -1,6 +1,39 @@
-/* ================================
-   GLOBAL STYLES
-================================ */
+/* =========================================
+   TIME MANAGEMENT TOOL
+   UNIFIED PROFESSIONAL DESIGN SYSTEM
+========================================= */
+
+:root {
+    --primary: #6257D9;
+    --primary-dark: #5146C5;
+    --primary-light: #EFEDFF;
+
+    --secondary: #4389E8;
+    --coral: #FF8A80;
+
+    --sidebar: #252344;
+    --sidebar-hover: #34315C;
+
+    --background: #F6F7FC;
+    --surface: #FFFFFF;
+
+    --text: #25243A;
+    --muted: #85849A;
+
+    --border: #E9E8F1;
+
+    --success: #299B72;
+    --danger: #E46F78;
+
+    --shadow: 0 6px 24px rgba(35, 32, 75, 0.055);
+    --shadow-hover: 0 12px 30px rgba(35, 32, 75, 0.10);
+
+    --radius: 16px;
+}
+
+/* =========================================
+   GLOBAL RESET
+========================================= */
 
 * {
     margin: 0;
@@ -8,382 +41,706 @@
     box-sizing: border-box;
 }
 
-body {
-    font-family: Arial, sans-serif;
-    background: #f4f7fb;
-    color: #1f2937;
+[hidden] {
+    display: none !important;
 }
+
+html {
+    scroll-behavior: smooth;
+}
+
+body {
+    font-family: "Inter", "Segoe UI", Arial, sans-serif;
+    background: var(--background);
+    color: var(--text);
+    line-height: 1.6;
+}
+
+button,
+input,
+textarea,
+select {
+    font: inherit;
+}
+
+button {
+    cursor: pointer;
+}
+
+/* =========================================
+   MAIN LAYOUT
+========================================= */
 
 .dashboard-container {
     display: flex;
     min-height: 100vh;
 }
 
-
-/* ================================
+/* =========================================
    SIDEBAR
-================================ */
+========================================= */
 
 .sidebar {
-    width: 240px;
-    background: #1e293b;
-    color: white;
-    padding: 25px 15px;
+    width: 250px;
     min-height: 100vh;
+
     position: fixed;
-    left: 0;
     top: 0;
+    left: 0;
     bottom: 0;
+
+    z-index: 100;
+
+    display: flex;
+    flex-direction: column;
+
+    padding: 30px 18px 22px;
+
+    background: var(--sidebar);
+    color: #FFFFFF;
+
+    box-shadow: 5px 0 25px rgba(25, 22, 65, 0.10);
 }
 
 .sidebar h2 {
+    font-size: 19px;
+    font-weight: 750;
+    line-height: 1.4;
+    letter-spacing: -0.4px;
+
     text-align: center;
-    font-size: 21px;
-    margin-bottom: 35px;
+
+    padding: 8px 5px 28px;
+    margin-bottom: 28px;
+
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
 }
 
-.sidebar ul {
+.sidebar nav {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+}
+
+.sidebar nav ul {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+
     list-style: none;
 }
 
 .sidebar li {
-    margin-bottom: 10px;
+    margin-bottom: 9px;
+}
+
+.sidebar li:last-child {
+    margin-top: auto;
+    padding-top: 18px;
 }
 
 .sidebar a {
-    display: block;
-    padding: 13px 15px;
-    color: #cbd5e1;
+    display: flex;
+    align-items: center;
+
+    min-height: 46px;
+    padding: 12px 16px;
+
+    color: #C5C3DC;
     text-decoration: none;
-    border-radius: 8px;
-    transition: 0.3s;
+
+    font-size: 14px;
+    font-weight: 550;
+
+    border-radius: 10px;
+
+    transition: all 0.22s ease;
 }
 
 .sidebar a:hover {
-    background: #334155;
-    color: white;
+    background: var(--sidebar-hover);
+    color: #FFFFFF;
+    transform: translateX(3px);
 }
 
-.sidebar a[href="dashboard.html"] {
-    background: #3b82f6;
-    color: white;
+.sidebar a.active {
+    background: linear-gradient(110deg, #6257D9, #796CEB);
+    color: #FFFFFF;
+
+    box-shadow: 0 6px 16px rgba(98, 87, 217, 0.30);
 }
 
-
-/* ================================
+/* =========================================
    MAIN CONTENT
-================================ */
+========================================= */
 
 .main-content {
-    margin-left: 240px;
-    width: calc(100% - 240px);
-    padding: 30px;
+    width: calc(100% - 250px);
+    min-height: 100vh;
+
+    margin-left: 250px;
+    padding: 34px 40px;
+
+    max-width: 1700px;
 }
 
-
-/* ================================
-   HEADER
-================================ */
+/* =========================================
+   PAGE HEADER
+========================================= */
 
 .dashboard-header {
-    background: white;
-    padding: 25px 30px;
-    border-radius: 12px;
     display: flex;
-    justify-content: space-between;
     align-items: center;
+    justify-content: space-between;
+
+    gap: 20px;
+
+    background: var(--surface);
+
+    padding: 22px 28px;
     margin-bottom: 25px;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
+
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+
+    box-shadow: var(--shadow);
 }
 
 .dashboard-header h1 {
-    font-size: 30px;
-    margin-bottom: 7px;
+    color: var(--text);
+
+    font-size: 27px;
+    font-weight: 750;
+    letter-spacing: -0.8px;
+
+    margin-bottom: 3px;
 }
 
 .dashboard-header p {
-    color: #64748b;
-}
-
-
-/* ================================
-   WELCOME SECTION
-================================ */
-
-.welcome-section {
-    background: linear-gradient(135deg, #3b82f6, #6366f1);
-    color: white;
-    padding: 30px;
-    border-radius: 12px;
-    margin-bottom: 30px;
-}
-
-.welcome-section h2 {
-    margin-bottom: 10px;
-    font-size: 24px;
-}
-
-.welcome-section p {
-    opacity: 0.9;
-}
-
-
-/* ================================
-   SECTION HEADINGS
-================================ */
-
-.summary-section h2,
-.quick-actions h2,
-.goals-section h2,
-.time-section h2,
-.progress-section h2,
-.activity-section h2 {
-    margin-bottom: 18px;
-    font-size: 22px;
-}
-
-
-/* ================================
-   SUMMARY CARDS
-================================ */
-
-.summary-cards {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 20px;
-}
-
-.summary-card {
-    background: white;
-    padding: 22px;
-    border-radius: 12px;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
-    transition: transform 0.2s;
-}
-
-.summary-card:hover {
-    transform: translateY(-4px);
-}
-
-.summary-card h3 {
-    font-size: 16px;
-    color: #64748b;
-    margin-bottom: 15px;
-}
-
-.summary-card p {
-    font-size: 30px;
-    font-weight: bold;
-    color: #2563eb;
-    margin-bottom: 8px;
-}
-
-.summary-card span {
-    color: #94a3b8;
+    color: var(--muted);
     font-size: 13px;
 }
 
+#todayDate {
+    display: inline-block;
 
-/* ================================
-   QUICK ACTIONS
-================================ */
+    padding: 9px 15px;
 
-.quick-actions {
-    background: white;
-    padding: 25px;
-    border-radius: 12px;
-    margin-top: 30px;
+    color: var(--primary-dark);
+    background: var(--primary-light);
+
+    border-radius: 9px;
+
+    font-size: 12px;
+    font-weight: 650;
+}
+
+/* =========================================
+   WELCOME BANNER
+========================================= */
+
+.welcome-section {
+    position: relative;
+    overflow: hidden;
+
+    padding: 34px 36px;
     margin-bottom: 30px;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
+
+    color: #FFFFFF;
+
+    background: linear-gradient(115deg,
+            #5146C5 0%,
+            #6257D9 48%,
+            #8C7CF0 100%);
+
+    border-radius: 17px;
+
+    box-shadow: 0 10px 28px rgba(98, 87, 217, 0.20);
 }
 
-.quick-actions button,
-.section-header button {
-    background: #2563eb;
-    color: white;
-    border: none;
-    padding: 11px 18px;
-    border-radius: 7px;
-    cursor: pointer;
-    margin-right: 10px;
-    transition: 0.3s;
+.welcome-section::before {
+    content: "";
+
+    position: absolute;
+
+    width: 230px;
+    height: 230px;
+
+    right: -65px;
+    top: -110px;
+
+    background: rgba(255, 255, 255, 0.10);
+    border-radius: 50%;
 }
 
-.quick-actions button:hover,
-.section-header button:hover {
-    background: #1d4ed8;
+.welcome-section::after {
+    content: "";
+
+    position: absolute;
+
+    width: 130px;
+    height: 130px;
+
+    right: 115px;
+    bottom: -95px;
+
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 50%;
 }
 
+.welcome-section h2 {
+    position: relative;
+    z-index: 1;
 
-/* ================================
-   SECTIONS
-================================ */
+    font-size: 24px;
+    font-weight: 750;
+    letter-spacing: -0.4px;
 
+    margin-bottom: 8px;
+}
+
+.welcome-section p {
+    position: relative;
+    z-index: 1;
+
+    max-width: 600px;
+
+    color: rgba(255, 255, 255, 0.88);
+    font-size: 14px;
+}
+
+/* =========================================
+   SECTION SPACING
+========================================= */
+
+.summary-section,
+.quick-actions,
 .goals-section,
 .time-section,
 .progress-section,
-.activity-section {
-    background: white;
-    padding: 25px;
-    border-radius: 12px;
-    margin-bottom: 30px;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
+.deadlines-section,
+.activity-section,
+#goalFormSection,
+#timeFormSection {
+    margin-bottom: 26px;
 }
+
+/* =========================================
+   SECTION HEADINGS
+========================================= */
+
+.summary-section>h2,
+.quick-actions>h2,
+.goals-section h2,
+.time-section h2,
+.progress-section h2,
+.deadlines-section>h2,
+.activity-section>h2,
+#goalFormSection>h2,
+#timeFormSection>h2 {
+    color: var(--text);
+
+    font-size: 18px;
+    font-weight: 750;
+    letter-spacing: -0.3px;
+}
+
+/* =========================================
+   SUMMARY CARDS
+========================================= */
+
+.summary-section>h2 {
+    margin-bottom: 17px;
+}
+
+.summary-cards {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 18px;
+}
+
+.summary-card {
+    position: relative;
+    overflow: hidden;
+
+    background: var(--surface);
+
+    padding: 23px;
+
+    border: 1px solid var(--border);
+    border-radius: 15px;
+
+    box-shadow: var(--shadow);
+
+    transition: transform 0.22s ease,
+        box-shadow 0.22s ease;
+}
+
+.summary-card::before {
+    content: "";
+
+    position: absolute;
+
+    top: 0;
+    left: 0;
+
+    width: 100%;
+    height: 3px;
+
+    background: linear-gradient(90deg,
+            var(--primary),
+            var(--secondary));
+
+    opacity: 0.85;
+}
+
+.summary-card:nth-child(2)::before {
+    background: linear-gradient(90deg, #299B72, #69C7A5);
+}
+
+.summary-card:nth-child(3)::before {
+    background: linear-gradient(90deg, #4389E8, #7AB8F5);
+}
+
+.summary-card:nth-child(4)::before {
+    background: linear-gradient(90deg, #FF8A80, #F6B0A8);
+}
+
+.summary-card:hover {
+    transform: translateY(-5px);
+    box-shadow: var(--shadow-hover);
+}
+
+.summary-card h3 {
+    color: var(--muted);
+
+    font-size: 12px;
+    font-weight: 650;
+
+    margin-bottom: 13px;
+}
+
+.summary-card p {
+    color: var(--primary);
+
+    font-size: 31px;
+    font-weight: 800;
+    line-height: 1.3;
+
+    margin-bottom: 6px;
+}
+
+.summary-card span {
+    color: #A2A0B1;
+    font-size: 11px;
+}
+
+/* =========================================
+   COMMON CARD DESIGN
+========================================= */
+
+.quick-actions,
+.goals-section,
+.time-section,
+.progress-section,
+.deadlines-section,
+.activity-section,
+#goalFormSection,
+#timeFormSection {
+    background: var(--surface);
+
+    padding: 25px;
+
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+
+    box-shadow: var(--shadow);
+}
+
+/* =========================================
+   BUTTONS
+========================================= */
+
+.quick-actions h2 {
+    margin-bottom: 18px;
+}
+
+.quick-action-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.quick-actions button,
+.section-header button,
+#goalForm button[type="submit"],
+#timeForm button[type="submit"],
+#updateProgressBtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    min-height: 42px;
+
+    padding: 10px 18px;
+
+    background: var(--primary);
+    color: #FFFFFF;
+
+    border: none;
+    border-radius: 9px;
+
+    font-size: 12px;
+    font-weight: 650;
+
+    transition: all 0.22s ease;
+}
+
+.quick-actions button:hover,
+.section-header button:hover,
+#goalForm button[type="submit"]:hover,
+#timeForm button[type="submit"]:hover,
+#updateProgressBtn:hover {
+    background: var(--primary-dark);
+
+    transform: translateY(-2px);
+
+    box-shadow: 0 6px 15px rgba(98, 87, 217, 0.20);
+}
+
+.quick-actions button:focus-visible,
+.section-header button:focus-visible,
+#goalForm button:focus-visible,
+#timeForm button:focus-visible,
+#updateProgressBtn:focus-visible {
+    outline: 3px solid rgba(98, 87, 217, 0.25);
+    outline-offset: 3px;
+}
+
+/* =========================================
+   SECTION HEADERS
+========================================= */
 
 .section-header {
     display: flex;
-    justify-content: space-between;
     align-items: center;
+    justify-content: space-between;
+
+    gap: 15px;
     margin-bottom: 20px;
 }
 
-
-/* ================================
+/* =========================================
    TABLES
-================================ */
+========================================= */
 
-table {
+.goals-section,
+.time-section {
+    overflow-x: auto;
+}
+
+.goals-section table,
+.time-section table {
     width: 100%;
     border-collapse: collapse;
 }
 
-thead {
-    background: #f1f5f9;
+.goals-section thead,
+.time-section thead {
+    background: #F7F7FC;
 }
 
-th,
-td {
-    padding: 14px 12px;
+.goals-section th,
+.time-section th {
+    color: #85849A;
+
+    font-size: 11px;
+    font-weight: 750;
+    letter-spacing: 0.35px;
+
     text-align: left;
-    border-bottom: 1px solid #e2e8f0;
+    white-space: nowrap;
+
+    padding: 15px 14px;
+
+    border-bottom: 1px solid var(--border);
 }
 
-th {
-    color: #475569;
-    font-size: 14px;
+.goals-section td,
+.time-section td {
+    color: #55546B;
+
+    font-size: 12px;
+
+    padding: 16px 14px;
+
+    border-bottom: 1px solid #F0EFF5;
 }
 
-td {
-    color: #334155;
+.goals-section tbody tr,
+.time-section tbody tr {
+    transition: background 0.2s ease;
 }
 
-tbody tr:hover {
-    background: #f8fafc;
+.goals-section tbody tr:hover,
+.time-section tbody tr:hover {
+    background: #FAFAFF;
 }
 
+.goals-section tbody tr:last-child td,
+.time-section tbody tr:last-child td {
+    border-bottom: none;
+}
 
-/* ================================
-   PROGRESS
-================================ */
+/* =========================================
+   PROGRESS SECTION
+========================================= */
+
+.progress-section>#progressContainer {
+    margin-top: 20px;
+}
 
 .progress-item {
-    margin-bottom: 22px;
+    margin-bottom: 23px;
+}
+
+.progress-item:last-child {
+    margin-bottom: 0;
 }
 
 .progress-item>div {
     display: flex;
+    align-items: center;
     justify-content: space-between;
-    margin-bottom: 8px;
-    font-weight: 600;
+
+    gap: 12px;
+    margin-bottom: 9px;
+
+    color: #55546B;
+
+    font-size: 13px;
+    font-weight: 650;
 }
 
 progress {
     width: 100%;
-    height: 12px;
+    height: 10px;
+
+    border: none;
+    border-radius: 20px;
+
+    overflow: hidden;
+
+    accent-color: var(--primary);
 }
 
+progress::-webkit-progress-bar {
+    background: #EEEDF5;
+    border-radius: 20px;
+}
 
-/* ================================
-   ACTIVITY
-================================ */
+progress::-webkit-progress-value {
+    background: linear-gradient(90deg, #6257D9, #9584F3);
+    border-radius: 20px;
+}
+
+progress::-moz-progress-bar {
+    background: var(--primary);
+    border-radius: 20px;
+}
+
+/* =========================================
+   UPCOMING DEADLINES
+========================================= */
+
+#deadlinesContainer {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+
+    gap: 14px;
+    margin-top: 18px;
+}
+
+.deadline-card {
+    background: #FAFAFF;
+
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--primary);
+
+    padding: 18px;
+
+    border-radius: 11px;
+
+    transition: transform 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+.deadline-card:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow);
+}
+
+.deadline-card h3 {
+    color: var(--text);
+    font-size: 14px;
+    margin-bottom: 7px;
+}
+
+.deadline-card p {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+/* =========================================
+   RECENT ACTIVITY
+========================================= */
 
 .activity-section ul {
     list-style: none;
+    margin-top: 13px;
 }
 
 .activity-section li {
-    padding: 14px 5px;
-    border-bottom: 1px solid #e2e8f0;
+    padding: 15px 5px;
+
+    color: #66657A;
+    font-size: 13px;
+
+    border-bottom: 1px solid #F0EFF5;
 }
 
 .activity-section li:last-child {
     border-bottom: none;
 }
 
-
-/* ================================
-   RESPONSIVE DESIGN
-================================ */
-
-@media (max-width: 1000px) {
-
-    .summary-cards {
-        grid-template-columns: repeat(2, 1fr);
-    }
-
-}
-
-@media (max-width: 700px) {
-
-    .sidebar {
-        width: 190px;
-    }
-
-    .main-content {
-        margin-left: 190px;
-        width: calc(100% - 190px);
-        padding: 20px;
-    }
-
-    .dashboard-header {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 10px;
-    }
-
-    .summary-cards {
-        grid-template-columns: 1fr;
-    }
-
-    table {
-        font-size: 13px;
-    }
-
-    th,
-    td {
-        padding: 9px 6px;
-    }
-}
-
-/* ================================
-   NEW DASHBOARD FORMS
-================================ */
-
-#goalFormSection,
-#timeFormSection {
-    background: white;
-    padding: 25px;
-    border-radius: 12px;
-    margin-bottom: 30px;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
-}
+/* =========================================
+   GOAL AND TIME FORMS
+========================================= */
 
 #goalFormSection h2,
 #timeFormSection h2 {
     margin-bottom: 20px;
-    font-size: 22px;
 }
 
 #goalForm,
 #timeForm {
     display: grid;
-    gap: 15px;
+    gap: 17px;
+}
+
+#goalForm>div,
+#timeForm>div {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
 }
 
 #goalForm label,
 #timeForm label {
-    font-weight: 600;
-    color: #475569;
+    color: #55546B;
+
+    font-size: 12px;
+    font-weight: 650;
 }
 
 #goalForm input,
@@ -391,19 +748,29 @@ progress {
 #timeForm input,
 #timeForm select {
     width: 100%;
-    padding: 12px;
-    border: 1px solid #cbd5e1;
-    border-radius: 7px;
-    font-size: 14px;
-    font-family: Arial, sans-serif;
+
+    padding: 12px 14px;
+
+    color: var(--text);
+    background: #FFFFFF;
+
+    border: 1px solid #E2E1EB;
+    border-radius: 9px;
+
+    font-size: 13px;
+
+    outline: none;
+
+    transition: border 0.2s ease,
+        box-shadow 0.2s ease;
 }
 
 #goalForm input:focus,
 #goalForm textarea:focus,
 #timeForm input:focus,
 #timeForm select:focus {
-    outline: none;
-    border-color: #3b82f6;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(98, 87, 217, 0.10);
 }
 
 #goalForm textarea {
@@ -411,101 +778,170 @@ progress {
     resize: vertical;
 }
 
-
-/* ================================
-   FORM BUTTONS
-================================ */
-
 #goalForm button,
 #timeForm button {
-    border: none;
-    padding: 11px 18px;
-    border-radius: 7px;
-    cursor: pointer;
-    font-weight: 600;
-    margin-right: 8px;
+    justify-self: start;
+    margin-right: 7px;
 }
 
-#goalForm button[type="submit"],
-#timeForm button[type="submit"] {
-    background: #2563eb;
-    color: white;
+#goalForm button[type="button"],
+#timeForm button[type="button"] {
+    background: #EFEFF5;
+    color: #55546B;
 }
 
-#goalForm button[type="submit"]:hover,
-#timeForm button[type="submit"]:hover {
-    background: #1d4ed8;
+#goalForm button[type="button"]:hover,
+#timeForm button[type="button"]:hover {
+    background: #E4E3ED;
 }
 
-#cancelGoalBtn,
-#cancelTimeBtn {
-    background: #e2e8f0;
-    color: #334155;
-}
-
-#cancelGoalBtn:hover,
-#cancelTimeBtn:hover {
-    background: #cbd5e1;
-}
-
-
-/* ================================
+/* =========================================
    PROGRESS BUTTON
-================================ */
+========================================= */
 
 #updateProgressBtn {
-    background: #2563eb;
-    color: white;
-    border: none;
-    padding: 11px 18px;
-    border-radius: 7px;
-    cursor: pointer;
-    font-weight: 600;
+    white-space: nowrap;
 }
 
-#updateProgressBtn:hover {
-    background: #1d4ed8;
+/* =========================================
+   RESPONSIVE DESIGN
+========================================= */
+
+@media (max-width: 1200px) {
+    .main-content {
+        padding: 28px 25px;
+    }
+
+    .summary-cards {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 }
 
+@media (max-width: 750px) {
+    .dashboard-container {
+        display: block;
+    }
 
-/* ================================
-   DEADLINES
-================================ */
+    .sidebar {
+        position: relative;
 
-#deadlinesContainer {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: 15px;
-    margin-top: 15px;
+        width: 100%;
+        min-height: auto;
+
+        padding: 16px;
+    }
+
+    .sidebar h2 {
+        padding: 5px 5px 15px;
+        margin-bottom: 14px;
+
+        font-size: 17px;
+    }
+
+    .sidebar nav {
+        display: block;
+    }
+
+    .sidebar nav ul {
+        display: flex;
+        flex-direction: row;
+        flex-wrap: wrap;
+        gap: 7px;
+    }
+
+    .sidebar li {
+        margin: 0;
+    }
+
+    .sidebar li:last-child {
+        margin-top: 0;
+        padding-top: 0;
+    }
+
+    .sidebar a {
+        min-height: 38px;
+        padding: 9px 12px;
+        font-size: 12px;
+    }
+
+    .main-content {
+        width: 100%;
+        margin-left: 0;
+        padding: 22px 16px;
+    }
+
+    .dashboard-header {
+        align-items: flex-start;
+        flex-direction: column;
+        padding: 20px;
+    }
+
+    .dashboard-header h1 {
+        font-size: 23px;
+    }
+
+    .welcome-section {
+        padding: 26px 22px;
+    }
+
+    .welcome-section h2 {
+        font-size: 20px;
+    }
+
+    .summary-cards {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+    }
+
+    .summary-card {
+        padding: 18px;
+    }
+
+    .summary-card p {
+        font-size: 25px;
+    }
+
+    .quick-actions,
+    .goals-section,
+    .time-section,
+    .progress-section,
+    .deadlines-section,
+    .activity-section,
+    #goalFormSection,
+    #timeFormSection {
+        padding: 19px;
+    }
+
+    .section-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .goals-section table,
+    .time-section table {
+        min-width: 600px;
+    }
 }
 
-.deadline-card {
-    background: #f8fafc;
-    border-left: 4px solid #3b82f6;
-    padding: 16px;
-    border-radius: 8px;
-}
+@media (max-width: 430px) {
+    .summary-cards {
+        grid-template-columns: 1fr;
+    }
 
-.deadline-card h3 {
-    font-size: 16px;
-    margin-bottom: 7px;
-}
+    .quick-action-buttons {
+        flex-direction: column;
+    }
 
-.deadline-card p {
-    color: #64748b;
-    font-size: 14px;
-}
+    .quick-actions button {
+        width: 100%;
+    }
 
+    .sidebar nav ul {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 
-/* ================================
-   ACTIVITY
-================================ */
-
-#activityList li {
-    padding: 14px 5px;
-    border-bottom: 1px solid #e2e8f0;
-}
-
-#activityList li:last-child {
-    border-bottom: none;
+    .sidebar a {
+        justify-content: center;
+    }
 }

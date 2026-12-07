@@ -1,3 +1,4 @@
+
 const loginForm = document.querySelector("form");
 
 loginForm.addEventListener("submit", async function (event) {
@@ -17,18 +18,19 @@ loginForm.addEventListener("submit", async function (event) {
                 "&password=" + encodeURIComponent(password)
         });
 
-        const data = await response.text();
+        const data = await response.json();
 
         console.log("Login status:", response.status);
         console.log("Login response:", data);
 
-        if (response.ok && data.trim() === "Login Successful") {
+        if (response.ok && data.message === "Login Successful") {
             localStorage.setItem("userEmail", email);
+
             window.location.href = "dashboard.html";
             return;
         }
 
-        alert(data || "Invalid Email or Password");
+        alert(data.message || "Invalid Email or Password");
 
     } catch (error) {
         console.error("Login error:", error);

@@ -1,3 +1,4 @@
+
 package admin;
 
 import database.DBConnection;
@@ -5,388 +6,322 @@ import database.DBConnection;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.sql.Timestamp;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 public class AdminService {
 
-    // =========================================
-    // 1. CREATE GOAL PARAMETER
-    // =========================================
-    public void createGoalParameter(GoalParameter parameter) {
+        // =========================================
+        // 1. CREATE GOAL PARAMETER
+        // =========================================
+        public void createGoalParameter(GoalParameter parameter) {
 
-        String sql =
-                "INSERT INTO goal_parameters " +
-                "(goal_type, tracking_metric, target_unit, created_by) " +
-                "VALUES (?, ?, ?, ?)";
+                String sql = "INSERT INTO goal_parameters "
+                                + "(goal_type, tracking_metric, target_unit, created_by) "
+                                + "VALUES (?, ?, ?, ?)";
 
-        try (
-                Connection connection = DBConnection.getConnection();
-                PreparedStatement statement =
-                        connection.prepareStatement(sql)
-        ) {
+                try (
+                                Connection connection = DBConnection.getConnection();
+                                PreparedStatement statement = connection.prepareStatement(sql)) {
 
-            statement.setString(1, parameter.getGoalType());
-            statement.setString(2, parameter.getTrackingMetric());
-            statement.setString(3, parameter.getTargetUnit());
+                        statement.setString(1, parameter.getGoalType());
+                        statement.setString(2, parameter.getTrackingMetric());
+                        statement.setString(3, parameter.getTargetUnit());
 
-            if (parameter.getCreatedBy() != null) {
-                statement.setInt(4, parameter.getCreatedBy());
-            } else {
-                statement.setNull(4, java.sql.Types.INTEGER);
-            }
+                        if (parameter.getCreatedBy() != null) {
+                                statement.setInt(4, parameter.getCreatedBy());
+                        } else {
+                                statement.setNull(4, java.sql.Types.INTEGER);
+                        }
 
-            int rows = statement.executeUpdate();
+                        statement.executeUpdate();
 
-            if (rows > 0) {
-                System.out.println(
-                        "Goal parameter created successfully!"
-                );
-            }
+                        System.out.println("Goal parameter created successfully!");
 
-        } catch (Exception e) {
-            System.out.println(
-                    "Unable to create goal parameter!"
-            );
-            e.printStackTrace();
-        }
-    }
-
-
-    // =========================================
-    // 2. GET ALL GOAL PARAMETERS
-    // =========================================
-    public List<GoalParameter> getAllGoalParameters() {
-
-        List<GoalParameter> parameters =
-                new ArrayList<>();
-
-        String sql =
-                "SELECT * FROM goal_parameters";
-
-        try (
-                Connection connection = DBConnection.getConnection();
-                PreparedStatement statement =
-                        connection.prepareStatement(sql);
-                ResultSet result = statement.executeQuery()
-        ) {
-
-            while (result.next()) {
-
-                Integer createdBy =
-                        result.getObject("created_by") == null
-                                ? null
-                                : result.getInt("created_by");
-
-                GoalParameter parameter =
-                        new GoalParameter(
-                                result.getInt("parameter_id"),
-                                result.getString("goal_type"),
-                                result.getString("tracking_metric"),
-                                result.getString("target_unit"),
-                                createdBy,
-                                result.getTimestamp("created_at")
-                                        .toLocalDateTime()
-                        );
-
-                parameters.add(parameter);
-            }
-
-        } catch (Exception e) {
-            System.out.println(
-                    "Unable to fetch goal parameters!"
-            );
-            e.printStackTrace();
+                } catch (Exception e) {
+                        System.out.println("Unable to create goal parameter!");
+                        e.printStackTrace();
+                }
         }
 
-        return parameters;
-    }
+        // =========================================
+        // 2. GET ALL GOAL PARAMETERS
+        // =========================================
+        public List<GoalParameter> getAllGoalParameters() {
 
+                List<GoalParameter> parameters = new ArrayList<>();
 
-    // =========================================
-    // 3. UPDATE GOAL PARAMETER
-    // =========================================
-    public void updateGoalParameter(
-            int parameterId,
-            String goalType,
-            String trackingMetric,
-            String targetUnit
-    ) {
+                String sql = "SELECT * FROM goal_parameters";
 
-        String sql =
-                "UPDATE goal_parameters SET " +
-                "goal_type = ?, " +
-                "tracking_metric = ?, " +
-                "target_unit = ? " +
-                "WHERE parameter_id = ?";
+                try (
+                                Connection connection = DBConnection.getConnection();
+                                PreparedStatement statement = connection.prepareStatement(sql);
+                                ResultSet result = statement.executeQuery()) {
 
-        try (
-                Connection connection = DBConnection.getConnection();
-                PreparedStatement statement =
-                        connection.prepareStatement(sql)
-        ) {
+                        while (result.next()) {
 
-            statement.setString(1, goalType);
-            statement.setString(2, trackingMetric);
-            statement.setString(3, targetUnit);
-            statement.setInt(4, parameterId);
+                                Integer createdBy = result.getObject("created_by") == null
+                                                ? null
+                                                : result.getInt("created_by");
 
-            int rows = statement.executeUpdate();
+                                Timestamp createdAt = result.getTimestamp("created_at");
 
-            if (rows > 0) {
-                System.out.println(
-                        "Goal parameter updated successfully!"
-                );
-            } else {
-                System.out.println(
-                        "Goal parameter not found!"
-                );
-            }
+                                parameters.add(
+                                                new GoalParameter(
+                                                                result.getInt("parameter_id"),
+                                                                result.getString("goal_type"),
+                                                                result.getString("tracking_metric"),
+                                                                result.getString("target_unit"),
+                                                                createdBy,
+                                                                createdAt.toLocalDateTime()));
+                        }
 
-        } catch (Exception e) {
-            System.out.println(
-                    "Unable to update goal parameter!"
-            );
-            e.printStackTrace();
+                } catch (Exception e) {
+                        System.out.println("Unable to fetch goal parameters!");
+                        e.printStackTrace();
+                }
+
+                return parameters;
         }
-    }
 
+        // =========================================
+        // 3. UPDATE GOAL PARAMETER
+        // =========================================
+        public void updateGoalParameter(
+                        int parameterId,
+                        String goalType,
+                        String trackingMetric,
+                        String targetUnit) {
 
-    // =========================================
-    // 4. DELETE GOAL PARAMETER
-    // =========================================
-    public void deleteGoalParameter(int parameterId) {
+                String sql = "UPDATE goal_parameters SET "
+                                + "goal_type = ?, "
+                                + "tracking_metric = ?, "
+                                + "target_unit = ? "
+                                + "WHERE parameter_id = ?";
 
-        String sql =
-                "DELETE FROM goal_parameters " +
-                "WHERE parameter_id = ?";
+                try (
+                                Connection connection = DBConnection.getConnection();
+                                PreparedStatement statement = connection.prepareStatement(sql)) {
 
-        try (
-                Connection connection = DBConnection.getConnection();
-                PreparedStatement statement =
-                        connection.prepareStatement(sql)
-        ) {
+                        statement.setString(1, goalType);
+                        statement.setString(2, trackingMetric);
+                        statement.setString(3, targetUnit);
+                        statement.setInt(4, parameterId);
 
-            statement.setInt(1, parameterId);
+                        int rows = statement.executeUpdate();
 
-            int rows = statement.executeUpdate();
+                        if (rows > 0) {
+                                System.out.println("Goal parameter updated successfully!");
+                        } else {
+                                System.out.println("Goal parameter not found!");
+                        }
 
-            if (rows > 0) {
-                System.out.println(
-                        "Goal parameter deleted successfully!"
-                );
-            } else {
-                System.out.println(
-                        "Goal parameter not found!"
-                );
-            }
-
-        } catch (Exception e) {
-            System.out.println(
-                    "Unable to delete goal parameter!"
-            );
-            e.printStackTrace();
+                } catch (Exception e) {
+                        System.out.println("Unable to update goal parameter!");
+                        e.printStackTrace();
+                }
         }
-    }
 
+        // =========================================
+        // 4. DELETE GOAL PARAMETER
+        // =========================================
+        public void deleteGoalParameter(int parameterId) {
 
-    // =========================================
-    // 5. VIEW ALL USERS
-    // =========================================
-    public void viewAllUsers() {
+                String sql = "DELETE FROM goal_parameters WHERE parameter_id = ?";
 
-        String sql =
-                "SELECT user_id, name, email, role, created_at " +
-                "FROM users";
+                try (
+                                Connection connection = DBConnection.getConnection();
+                                PreparedStatement statement = connection.prepareStatement(sql)) {
 
-        try (
-                Connection connection = DBConnection.getConnection();
-                PreparedStatement statement =
-                        connection.prepareStatement(sql);
-                ResultSet result = statement.executeQuery()
-        ) {
+                        statement.setInt(1, parameterId);
 
-            System.out.println(
-                    "\n----- ALL USERS -----"
-            );
+                        int rows = statement.executeUpdate();
 
-            while (result.next()) {
+                        if (rows > 0) {
+                                System.out.println("Goal parameter deleted successfully!");
+                        } else {
+                                System.out.println("Goal parameter not found!");
+                        }
 
-                System.out.println(
-                        "User ID: "
-                                + result.getInt("user_id")
-                );
-
-                System.out.println(
-                        "Name: "
-                                + result.getString("name")
-                );
-
-                System.out.println(
-                        "Email: "
-                                + result.getString("email")
-                );
-
-                System.out.println(
-                        "Role: "
-                                + result.getString("role")
-                );
-
-                System.out.println(
-                        "Created At: "
-                                + result.getTimestamp("created_at")
-                );
-
-                System.out.println(
-                        "---------------------"
-                );
-            }
-
-        } catch (Exception e) {
-            System.out.println(
-                    "Unable to fetch users!"
-            );
-            e.printStackTrace();
+                } catch (Exception e) {
+                        System.out.println("Unable to delete goal parameter!");
+                        e.printStackTrace();
+                }
         }
-    }
 
+        // =========================================
+        // 5. GET ALL USERS
+        // =========================================
+        public List<Map<String, Object>> getAllUsers() {
 
-    // =========================================
-    // 6. DELETE USER
-    // =========================================
-    public void deleteUser(int userId) {
+                List<Map<String, Object>> users = new ArrayList<>();
 
-        String sql =
-                "DELETE FROM users WHERE user_id = ?";
+                String sql = "SELECT user_id, name, email, role, created_at "
+                                + "FROM users ORDER BY user_id";
 
-        try (
-                Connection connection = DBConnection.getConnection();
-                PreparedStatement statement =
-                        connection.prepareStatement(sql)
-        ) {
+                try (
+                                Connection connection = DBConnection.getConnection();
+                                PreparedStatement statement = connection.prepareStatement(sql);
+                                ResultSet result = statement.executeQuery()) {
 
-            statement.setInt(1, userId);
+                        while (result.next()) {
 
-            int rows = statement.executeUpdate();
+                                Map<String, Object> user = new LinkedHashMap<>();
 
-            if (rows > 0) {
-                System.out.println(
-                        "User deleted successfully!"
-                );
-            } else {
-                System.out.println(
-                        "User not found!"
-                );
-            }
+                                user.put("userId", result.getInt("user_id"));
+                                user.put("name", result.getString("name"));
+                                user.put("email", result.getString("email"));
+                                user.put("role", result.getString("role"));
+                                user.put("createdAt", result.getTimestamp("created_at") == null
+                                                ? null
+                                                : result.getTimestamp("created_at").toString());
 
-        } catch (Exception e) {
-            System.out.println(
-                    "Unable to delete user!"
-            );
-            e.printStackTrace();
+                                users.add(user);
+                        }
+
+                } catch (Exception e) {
+                        System.out.println("Unable to fetch users!");
+                        e.printStackTrace();
+                }
+
+                return users;
         }
-    }
 
+        // =========================================
+        // 6. VIEW ALL USERS IN CONSOLE
+        // =========================================
+        public void viewAllUsers() {
 
-    // =========================================
-    // 7. ADD USAGE LOG
-    // =========================================
-    public void addUsageLog(
-            int userId,
-            String activity
-    ) {
+                List<Map<String, Object>> users = getAllUsers();
 
-        String sql =
-                "INSERT INTO usage_logs " +
-                "(user_id, activity) " +
-                "VALUES (?, ?)";
+                System.out.println("\n----- ALL USERS -----");
 
-        try (
-                Connection connection = DBConnection.getConnection();
-                PreparedStatement statement =
-                        connection.prepareStatement(sql)
-        ) {
+                for (Map<String, Object> user : users) {
 
-            statement.setInt(1, userId);
-            statement.setString(2, activity);
-
-            statement.executeUpdate();
-
-            System.out.println(
-                    "Activity logged successfully!"
-            );
-
-        } catch (Exception e) {
-            System.out.println(
-                    "Unable to log activity!"
-            );
-            e.printStackTrace();
+                        System.out.println("User ID: " + user.get("userId"));
+                        System.out.println("Name: " + user.get("name"));
+                        System.out.println("Email: " + user.get("email"));
+                        System.out.println("Role: " + user.get("role"));
+                        System.out.println("Created At: " + user.get("createdAt"));
+                        System.out.println("---------------------");
+                }
         }
-    }
 
+        // =========================================
+        // 7. DELETE USER
+        // =========================================
+        public void deleteUser(int userId) {
 
-    // =========================================
-    // 8. VIEW USAGE LOGS
-    // =========================================
-    public void viewUsageLogs() {
+                String sql = "DELETE FROM users WHERE user_id = ?";
 
-        String sql =
-                "SELECT l.log_id, l.user_id, " +
-                "u.name, l.activity, l.activity_time " +
-                "FROM usage_logs l " +
-                "JOIN users u " +
-                "ON l.user_id = u.user_id " +
-                "ORDER BY l.activity_time DESC";
+                try (
+                                Connection connection = DBConnection.getConnection();
+                                PreparedStatement statement = connection.prepareStatement(sql)) {
 
-        try (
-                Connection connection = DBConnection.getConnection();
-                PreparedStatement statement =
-                        connection.prepareStatement(sql);
-                ResultSet result = statement.executeQuery()
-        ) {
+                        statement.setInt(1, userId);
 
-            System.out.println(
-                    "\n----- USAGE LOGS -----"
-            );
+                        int rows = statement.executeUpdate();
 
-            while (result.next()) {
+                        if (rows > 0) {
+                                System.out.println("User deleted successfully!");
+                        } else {
+                                System.out.println("User not found!");
+                        }
 
-                System.out.println(
-                        "Log ID: "
-                                + result.getInt("log_id")
-                );
-
-                System.out.println(
-                        "User ID: "
-                                + result.getInt("user_id")
-                );
-
-                System.out.println(
-                        "User: "
-                                + result.getString("name")
-                );
-
-                System.out.println(
-                        "Activity: "
-                                + result.getString("activity")
-                );
-
-                System.out.println(
-                        "Time: "
-                                + result.getTimestamp("activity_time")
-                );
-
-                System.out.println(
-                        "----------------------"
-                );
-            }
-
-        } catch (Exception e) {
-            System.out.println(
-                    "Unable to fetch usage logs!"
-            );
-            e.printStackTrace();
+                } catch (Exception e) {
+                        System.out.println("Unable to delete user!");
+                        e.printStackTrace();
+                }
         }
-    }
+
+        // =========================================
+        // 8. ADD USAGE LOG
+        // =========================================
+        public void addUsageLog(int userId, String activity) {
+
+                String sql = "INSERT INTO usage_logs (user_id, activity) VALUES (?, ?)";
+
+                try (
+                                Connection connection = DBConnection.getConnection();
+                                PreparedStatement statement = connection.prepareStatement(sql)) {
+
+                        statement.setInt(1, userId);
+                        statement.setString(2, activity);
+
+                        statement.executeUpdate();
+
+                        System.out.println("Activity logged successfully!");
+
+                } catch (Exception e) {
+                        System.out.println("Unable to log activity!");
+                        e.printStackTrace();
+                }
+        }
+
+        // =========================================
+        // 9. GET ALL USAGE LOGS
+        // =========================================
+        public List<Map<String, Object>> getAllUsageLogs() {
+
+                List<Map<String, Object>> logs = new ArrayList<>();
+
+                String sql = "SELECT l.log_id, l.user_id, "
+                                + "u.name, l.activity, l.activity_time "
+                                + "FROM usage_logs l "
+                                + "JOIN users u ON l.user_id = u.user_id "
+                                + "ORDER BY l.activity_time DESC";
+
+                try (
+                                Connection connection = DBConnection.getConnection();
+                                PreparedStatement statement = connection.prepareStatement(sql);
+                                ResultSet result = statement.executeQuery()) {
+
+                        while (result.next()) {
+
+                                Map<String, Object> log = new LinkedHashMap<>();
+
+                                log.put("logId", result.getInt("log_id"));
+                                log.put("userId", result.getInt("user_id"));
+                                log.put("name", result.getString("name"));
+                                log.put("activity", result.getString("activity"));
+
+                                Timestamp activityTime = result.getTimestamp("activity_time");
+
+                                log.put("activityTime",
+                                                activityTime == null ? null : activityTime.toString());
+
+                                logs.add(log);
+                        }
+
+                } catch (Exception e) {
+                        System.out.println("Unable to fetch usage logs!");
+                        e.printStackTrace();
+                }
+
+                return logs;
+        }
+
+        // =========================================
+        // 10. VIEW USAGE LOGS IN CONSOLE
+        // =========================================
+        public void viewUsageLogs() {
+
+                List<Map<String, Object>> logs = getAllUsageLogs();
+
+                System.out.println("\n----- USAGE LOGS -----");
+
+                for (Map<String, Object> log : logs) {
+
+                        System.out.println("Log ID: " + log.get("logId"));
+                        System.out.println("User ID: " + log.get("userId"));
+                        System.out.println("User: " + log.get("name"));
+                        System.out.println("Activity: " + log.get("activity"));
+                        System.out.println("Time: " + log.get("activityTime"));
+                        System.out.println("----------------------");
+                }
+        }
 }
