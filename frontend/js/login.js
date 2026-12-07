@@ -1,6 +1,8 @@
 
 const loginForm = document.querySelector("form");
 
+const API_BASE_URL = "https://time-management-goal-setting-tool.onrender.com";
+
 loginForm.addEventListener("submit", async function (event) {
     event.preventDefault();
 
@@ -8,7 +10,7 @@ loginForm.addEventListener("submit", async function (event) {
     const password = document.getElementById("password").value;
 
     try {
-        const response = await fetch("/api/login", {
+        const response = await fetch(`${API_BASE_URL}/api/login`, {
             method: "POST",
             headers: {
                 "Content-Type": "application/x-www-form-urlencoded"
@@ -25,7 +27,6 @@ loginForm.addEventListener("submit", async function (event) {
 
         if (response.ok && data.message === "Login Successful") {
             localStorage.setItem("userEmail", email);
-
             window.location.href = "dashboard.html";
             return;
         }
@@ -34,6 +35,6 @@ loginForm.addEventListener("submit", async function (event) {
 
     } catch (error) {
         console.error("Login error:", error);
-        alert("Unable to connect to the server.");
+        alert("Unable to connect to the server. Please try again.");
     }
 });
