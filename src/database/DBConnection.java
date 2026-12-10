@@ -60,7 +60,8 @@ public class DBConnection {
                     host + ":" +
                     port + "/" +
                     database +
-                    "?useSSL=false" +
+                    "?useSSL=true" +
+                    "&requireSSL=true" +
                     "&allowPublicKeyRetrieval=true" +
                     "&serverTimezone=UTC";
 
